@@ -1,0 +1,87 @@
+\section{A2: Does a restaurant's rank depend on who rated it and where it is?}
+\label{sec:a2}
+
+\paragraph{Why.} If lenient reviewers cluster at some restaurants and strict ones at others, the plain average rewards or punishes a restaurant for its \emph{audience}, not its food. A2 measures how much the ranking moves when we remove the reviewers' habits, and whether visitor-heavy restaurants or areas score higher (the instructor's location comment).
+
+\subsection{Method}
+
+Reviewer habits are learned from all businesses, but only the 5,855 businesses with the \emph{Restaurants} label are scored; the main ranking keeps the 3,898 with at least 20 reviewers. For a rating at restaurant $R$ we use the reviewer's A1 deviations at their \emph{other} businesses,
+\[
+\text{tendency}_{u,-R} = \frac{\sum_{\text{other businesses}} \text{dev\_raw}}{n_{\text{other}} + 5},
+\]
+and the corrected rating is the stars minus this tendency (five outside deviations summing to $+3$ give $+0.30$, so 4\st{} counts as 3.70). Leaving $R$ out means a rating never corrects itself. Here we use raw deviations, not A1's rank score, because the correction is subtracted from stars. Reviewers with fewer than five other businesses keep their stars (\emph{casual}); the others are \emph{supported}, and 60\% of the ranked ratings are corrected. The \emph{adjusted} score is the mean of the corrected ratings. Raw and adjusted scores are both shrunk for volume, $(\bar x\,n + m\mu)/(n+m)$ with $m = 10$, so small restaurants with a few perfect ratings do not top the list. A rank change only means something next to a noise reference, so we also split every restaurant's ratings into two random halves and compare the two rankings.
+
+\subsection{Results}
+
+\paragraph{Do crowds average out?} If reviewers chose restaurants at random, a restaurant's mean crowd tendency would vary around the overall mean with spread $\sigma/\sqrt{n}$, the band in Figure~\ref{fig:a2funnel}. About 5\% of restaurants would fall outside it; 13.9\% do, from 8.4\% at 20--49 reviewers to 23.2\% at 200+. Some crowds really are more lenient or stricter than chance, but the part that does not average out is small (standard deviation 0.025 stars), and two halves of a restaurant's reviewers agree only weakly on how lenient its crowd is ($r = 0.12$; 0.46 for 200+ reviewers).
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=0.6\textwidth]{a2_1_funnel.png}
+\caption{Mean reviewer tendency of each ranked restaurant against its number of reviewers, with the 95\% band expected for random crowds. \found{13.9\% of restaurants lie outside the band instead of 5\%, more often the large ones, but almost all crowds stay within $\pm0.1$ stars of the mean.}}
+\label{fig:a2funnel}
+\end{figure}
+
+\paragraph{How much does the ranking move? (Table~\ref{tab:a2moves}).} Very little. After the crowd adjustment the median restaurant moves 37 of 3,898 places (Spearman 0.998) and 40 of the top~50 stay. Volume shrinkage alone moves the top more (5 of the top~20 stay), because a few small perfect-score restaurants are pulled down. Both are small next to noise: two random halves of the same ratings disagree by a median of 262.5 places, while the adjustment inside one half moves about 45. The reliability of the full ranking (0.944, from the two halves with Spearman--Brown) is below the 0.998 agreement of plain and adjusted rankings: \emph{who} rated a restaurant changes its place less than \emph{which} ratings we happen to have.
+
+\begin{table}[ht]
+\centering
+\caption{How much the ranking of 3,898 restaurants moves (median absolute change in places and stars).}
+\label{tab:a2moves}
+\small
+\begin{tabular}{@{}l l c c c c c@{}}
+\toprule
+Change & From $\rightarrow$ to & Spearman & Places & Stars & Top 50 kept & Top 20 kept \\
+\midrule
+volume shrinkage & raw $\rightarrow$ shrunk & 0.9969 & 47 & 0.042 & 29 & 5 \\
+\textbf{crowd adjustment} & shrunk $\rightarrow$ adjusted & \textbf{0.9980} & \textbf{37} & \textbf{0.024} & \textbf{40} & \textbf{18} \\
+crowd adj.\ in one half & half $\rightarrow$ adjusted half & 0.997 & 45--46 & 0.026 & 41--43 & 14--15 \\
+chance (noise) & half 0 $\rightarrow$ half 1 & 0.8946 & 262.5 & 0.131 & 21 & 12 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{The extreme crowds (Table~\ref{tab:a2extremes}).} We picked them by funnel $z$-score, not by places moved, because the biggest moves happen in the noisy middle of the ranking. All ten are large restaurants. The most lenient crowds include visitor-heavy landmarks such as Reading Terminal Market and the Philadelphia Museum of Art (median visitor share 0.36, against 0.19 for the strict crowds and 0.10 overall). Bibou has the strictest crowd and climbs from rank 119 to 33. Overall the average restaurant moves $-0.015$ stars (67\% move down), because only supported raters are corrected and they rate slightly above casual raters at the same places; a shift that is equal for all restaurants does not change the ranking.
+
+\begin{table}[ht]
+\centering
+\caption{The five most lenient and five strictest crowds, by funnel $z$-score (ranks before $\rightarrow$ after the crowd adjustment, 1 = best).}
+\label{tab:a2extremes}
+\small
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}l r r c c @{\hspace{14pt}} l r r c c@{}}
+\toprule
+\multicolumn{5}{c}{Lenient crowds} & \multicolumn{5}{c}{Strict crowds} \\
+\cmidrule(r){1-5}\cmidrule(l){6-10}
+Restaurant & $n$ & $z$ & Rank & Visit. & Restaurant & $n$ & $z$ & Rank & Visit. \\
+\midrule
+Reading Terminal Market & 5,721 & $+7.2$ & 41 $\rightarrow$ 57 & 0.39 & Bibou & 364 & $-6.3$ & 119 $\rightarrow$ 33 & 0.16 \\
+Philadelphia Museum of Art & 767 & $+5.4$ & 93 $\rightarrow$ 148 & 0.54 & Paesano's Philly Style & 387 & $-4.6$ & 249 $\rightarrow$ 142 & 0.23 \\
+North Bowl & 484 & $+5.4$ & 1,496 $\rightarrow$ 1,665 & 0.10 & Sbraga & 375 & $-4.6$ & 811 $\rightarrow$ 647 & 0.19 \\
+McGillin's Olde Ale House & 979 & $+4.6$ & 1,825 $\rightarrow$ 1,923 & 0.36 & Little Fish & 529 & $-4.5$ & 371 $\rightarrow$ 287 & 0.13 \\
+Soy Cafe & 299 & $+4.6$ & 617 $\rightarrow$ 772 & 0.12 & Chifa & 444 & $-4.5$ & 1,823 $\rightarrow$ 1,687 & 0.19 \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\paragraph{Location.} Inside the same restaurants, likely visitors rate $+0.052$ stars above locals among supported raters. But visitor-heavy restaurants do not score clearly higher: the correlation of visitor share and score is $+0.120$ before and $+0.117$ after the adjustment. Only the quartile with the fewest visitors stands out, lower than the rest (Figure~\ref{fig:a2location}a), and part of this is size, since visitor share grows with the number of reviewers (Spearman 0.40). Across the 43 postal areas with at least ten ranked restaurants, the area explains 10.5\% of score differences before and 10.6\% after the adjustment (chance 1.1\%), and the area's visitor share is unrelated to its score ($\rho = +0.007$ and $-0.002$). The most visitor-heavy area by far, the airport area 19153 (Figure~\ref{fig:a2location}b), has the \emph{lowest} mean score (2.89).
+
+\begin{figure}[ht]
+\centering
+\begin{subfigure}[t]{0.53\textwidth}
+  \centering
+  \includegraphics[width=\linewidth]{a2_3_visitor_quartiles.png}
+  \caption{Mean shrunk score by visitor-share quartile.}
+\end{subfigure}\hfill
+\begin{subfigure}[t]{0.42\textwidth}
+  \centering
+  \includegraphics[width=\linewidth]{a2_area_map.png}
+  \caption{43 postal areas: size = restaurants, colour = visitor share.}
+\end{subfigure}
+\caption{Scores and location. \found{only the quartile with the fewest visitors stands out (lower), the adjustment shifts all quartiles by the same small amount, and the one visitor-heavy area, the airport, has the lowest scores.}}
+\label{fig:a2location}
+\end{figure}
+
+\paragraph{Sensitivity.} The crowd step stays small for every rule we varied (14--50 places for a minimum of 10--100 reviewers; 25.5--49 for $\lambda$ from 20 to 0; 36--38 for every $m$). The data imply $m \approx 3.45$; with it, volume shrinkage moves only 17.5 places, so the volume effect depends on $m$ but the crowd effect does not. A second implementation with window functions and Spark SQL reproduces the scores exactly.
+
+\paragraph{Answer to A2.} Crowds mostly, but not completely, average out: 13.9\% of restaurants have a crowd more lenient or stricter than chance, but the effect is small (0.025 stars). Removing reviewer habits barely reorders the ranking (Spearman 0.998, median move 37 places), far less than sampling noise (262.5 places). Visitors are a little more generous at the same restaurants ($+0.05$ stars), but visitor-heavy restaurants and areas do not score higher. These are associations: an effect that lifts every rater in an area cannot be separated from quality with ratings alone.

@@ -1,0 +1,30 @@
+# Course data: never in Git (Yelp terms of use, course rules)
+yelp_philadelphia/
+data/
+work/
+*.parquet
+*.zip
+
+# Spark and Python leftovers
+spark-warehouse/
+metastore_db/
+derby.log
+*.crc
+__pycache__/
+.ipynb_checkpoints/
+.venv/
+venv/
+.env
+
+# Editors, OS and LaTeX build files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+*.aux
+*.log
+*.out
+*.toc
+*.fls
+*.fdb_latexmk
+*.synctex.gz

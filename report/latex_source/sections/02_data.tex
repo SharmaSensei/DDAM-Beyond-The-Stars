@@ -1,0 +1,49 @@
+\section{Data}
+\label{sec:data}
+
+The data is the instructor's extract of the Yelp Open Dataset for Philadelphia, delivered as four Parquet tables in three nested tiers (small, medium, full). We developed every notebook on the small tier and report numbers from the full tier only. A business is in the extract if it is located in Philadelphia; its reviewers can live anywhere. Reviews run from 16~February 2005 to 19~January 2022, and the extract has no review text (Table~\ref{tab:tables}).
+
+\begin{table}[ht]
+\centering
+\caption{The four tables of the full tier.}
+\label{tab:tables}
+\small
+\begin{tabularx}{\textwidth}{@{}l r r l Y@{}}
+\toprule
+Table & Rows & Cols & One row is & Main columns we use \\
+\midrule
+businesses & 14,575 & 25 & one place & \code{business\_id}, categories, \code{price\_range}, latitude, longitude \\
+reviews & 967,871 & 11 & one dated rating & \code{user\_id}, \code{business\_id}, \code{stars}, \code{review\_date} \\
+users & 279,928 & 11 & one reviewer & \code{yelping\_since}, Elite years, Yelp-wide review count (2022) \\
+friendships & 845,216 & 4 & one pair of users & \code{user\_id\_a}, \code{user\_id\_b} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+In terms of the five Vs: the \emph{volume} (one million reviews, a graph with 1.7 million friendship ends) fits on one machine, but pair joins and history windows must be planned (Section~\ref{sec:spark}); the \emph{variety} is high (an event table, two entity tables, array columns and a graph); \emph{velocity} matters because every review is dated, which allows time questions and a time split in M1; \emph{veracity} needed work, because several columns are 2022 snapshots and two had parsing bugs (Section~\ref{sec:cleaning}); the \emph{value} comes from linking the tables, so one rating can be read from the side of the place, the person or their friends.
+
+\paragraph{What shaped our design.}
+\begin{itemize}
+  \item \textbf{Ratings are high.} 43.1\% of reviews give five stars and only 20.2\% give one or two (mean 3.79). Generosity is hard to measure near the top (A1), and accuracy is useless for M1, where ``never negative'' is already 80\% right.
+  \item \textbf{Activity halved in 2020} (Figure~\ref{fig:data}a). 2005 and 2022 are partial years. Yearly comparisons use full years only, and M1 checks its frozen models separately on 2020--21.
+  \item \textbf{A small group writes most reviews.} 59.3\% of reviewers wrote one Philadelphia review, while the 37,676 reviewers with five or more (13.5\%) wrote 62.5\% of all reviews (Figure~\ref{fig:data}b). Reviewer-level work (A1, M2) focuses on this active group.
+  \item \textbf{People come back.} 27,961 user--business pairs have more than one review, and in 47\% of them the stars changed. Pair questions (A1, A2, A3, M2) use the \emph{latest} rating per pair (936,590); M1, which predicts events in time, keeps all 967,871.
+  \item \textbf{We see only part of each user.} For users with 100+ Yelp reviews, the median share written in Philadelphia is 1.1\%. The ratio of local to Yelp-wide reviews (\code{local\_share}) is our proxy for likely visitors.
+  \item \textbf{Friendships are usable.} All friendships are listed by both users, so the graph is undirected. 44\% of reviewers (70\% of active ones) have a friend in the data.
+\end{itemize}
+
+\begin{figure}[ht]
+\centering
+\begin{subfigure}[t]{0.49\textwidth}
+  \centering
+  \includegraphics[width=\linewidth]{data_reviews_per_year.png}
+  \caption{Reviews per year (grey: partial years).}
+\end{subfigure}\hfill
+\begin{subfigure}[t]{0.49\textwidth}
+  \centering
+  \includegraphics[width=\linewidth]{data_activity.png}
+  \caption{Share of reviewers (blue) and of reviews (orange) by number of Philadelphia reviews per user.}
+\end{subfigure}
+\caption{Time and activity. \found{review volume halved in 2020, and that the 13.5\% of reviewers with at least five reviews wrote 62.5\% of all reviews.}}
+\label{fig:data}
+\end{figure}

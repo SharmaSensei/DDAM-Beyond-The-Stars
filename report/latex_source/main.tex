@@ -1,0 +1,81 @@
+\documentclass[11pt,a4paper]{article}
+
+% ---------------------------------------------------------------
+% Group 13 - Beyond the Stars (DDAM 2026/27)
+% If you move this into the official Overleaf template, copy the
+% files in sections/ and figures/ and keep the \input order below.
+% ---------------------------------------------------------------
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage[a4paper,margin=2cm]{geometry}
+\usepackage{microtype}
+\usepackage{amsmath}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{xltabular}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage[font=small,labelfont=bf,skip=3pt]{caption}
+\usepackage{subcaption}
+\usepackage[section]{placeins}
+\usepackage{enumitem}
+\usepackage{titlesec}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta,calc}
+\usepackage[hidelinks,bookmarksnumbered]{hyperref}
+\hypersetup{pdftitle={Beyond the Stars - Group 13 - DDAM 2026/27}, pdfauthor={Group 13}}
+
+\graphicspath{{figures/}}
+
+% compact but readable spacing
+\setlist{itemsep=1pt,topsep=2pt,parsep=0pt,leftmargin=1.2em}
+\setlength{\parskip}{2pt}
+\renewcommand{\arraystretch}{1.08}
+\titlespacing*{\section}{0pt}{9pt plus 2pt minus 2pt}{4pt}
+\titlespacing*{\subsection}{0pt}{6pt plus 2pt minus 1pt}{2pt}
+\titlespacing*{\paragraph}{0pt}{3pt plus 1pt}{0.6em}
+\setlength{\textfloatsep}{9pt plus 2pt minus 2pt}
+\setlength{\floatsep}{8pt plus 2pt minus 2pt}
+\setlength{\intextsep}{8pt plus 2pt minus 2pt}
+\setlength{\abovecaptionskip}{3pt}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+
+% small helpers
+\newcommand{\code}[1]{\texttt{#1}}
+\newcommand{\st}{\ensuremath{\star}}          % star symbol
+\newcommand{\found}[1]{\textit{We found that #1}}
+% GitHub link: replace the placeholder below once the repository is online
+\newcommand{\repourl}{\textit{[GitHub link to be added]}}
+
+\begin{document}
+
+% ---------------- page 1: title page (title.tex) ----------------
+\pagenumbering{roman}
+\input{title}
+
+% ---------------- page 2: abstract and clickable index ----------------
+\setcounter{page}{2}
+\input{sections/00_abstract}
+\vspace{4mm}
+{\setlength{\parskip}{0pt}\tableofcontents}
+\clearpage
+
+% ---------------- report ----------------
+\pagenumbering{arabic}
+\setcounter{page}{1}
+\input{sections/01_introduction}
+\input{sections/01b_terms}
+\input{sections/02_data}
+\input{sections/03_cleaning}
+\input{sections/05_a1}
+\input{sections/06_a2}
+\input{sections/07_a3}
+\input{sections/08_m1}
+\input{sections/09_m2}
+\input{sections/10_spark}
+\input{sections/11_conclusions}
+
+\end{document}

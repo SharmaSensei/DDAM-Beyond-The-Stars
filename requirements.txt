@@ -1,0 +1,6 @@
+pyspark==4.3.0
+pandas>=2.2,<3
+pyarrow>=18
+numpy
+matplotlib>=3.8
+ipykernel

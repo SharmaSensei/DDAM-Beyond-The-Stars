@@ -1,0 +1,44 @@
+\section{Data quality and cleaning}
+\label{sec:cleaning}
+
+Each table was cleaned in its own notebook (02a businesses, 02b users and friendships, 02c reviews), following the course lab: list what could be wrong, count it, look at it, then decide between removing, fixing, setting to NULL or flagging. We removed almost nothing: original columns are kept and repaired values or flags are added next to them, so each later notebook decides what to exclude. Table~\ref{tab:cleaning} lists the checks that found something.
+
+\begin{table}[ht]
+\centering
+\caption{Data quality findings and decisions. All other checks passed (for reviews 18 of 18: schema, NULL or empty ids, unique ids, exact duplicates, foreign keys, stars in 1--5, period, chronology).}
+\label{tab:cleaning}
+\small
+\begin{tabularx}{\textwidth}{@{}l Y Y@{}}
+\toprule
+Table & What we found & Decision \\
+\midrule
+reviews & 27,961 pairs reviewed more than once; 2 timestamp ties with the same stars; votes are 2022 snapshots & keep all events, flag the latest rating per pair; votes never used as features \\
+businesses & 5,672 empty price ranges (38.9\%) & split into \emph{likely missing} (1,719) and \emph{likely inapplicable} (3,953); no imputation \\
+businesses & 4 category names contain a comma, so splitting on commas turned 465 real labels into 1,061 fake ones & repaired \code{category\_list\_clean} \\
+businesses & 214 points shared by 3+ businesses, mostly without a street address; 26 businesses outside the city box & flag \code{is\_usable\_location} (rows kept) \\
+users & Elite year 2020 stored as ``20,20'': a comma split lost it for 10,210 users (45\% of Elite users) & repaired \code{elite\_years} \\
+users & 13 users reviewed before their sign-up date; 1,537 have more local reviews than their declared Yelp total & account age flagged; Yelp-wide counts only describe users \\
+friendships & every friendship listed by both users & stored once, as an undirected pair \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Two decisions are worth a figure (Figure~\ref{fig:cleaning}). \textbf{An empty price has two meanings.} Restaurants, food, nightlife, beauty and shopping report a price for 81--84\% of their businesses, while groups such as home services, health or automotive do so for at most 29\%. An empty price at a restaurant is a real missing value; at a plumber it does not apply. Because of this clear gap, our rule (``likely missing'' if at least half of the businesses in the category group report a price) gives the same split for any threshold inside the gap. Imputing a price would invent information for a third of the businesses, so we added a \code{price\_range\_status} instead. \textbf{The Elite repair.} A naive split of the raw Elite field makes Elite users drop to zero in 2020, which looks like a real event but is a parsing bug. Without the repair, every Elite comparison in A1 and the Elite input of M1 would be wrong for 2020.
+
+\begin{figure}[ht]
+\centering
+\begin{subfigure}[t]{0.49\textwidth}
+  \centering
+  \includegraphics[width=\linewidth]{clean_price_status.png}
+  \caption{Price status by category group (businesses in brackets).}
+\end{subfigure}\hfill
+\begin{subfigure}[t]{0.49\textwidth}
+  \centering
+  \includegraphics[width=\linewidth]{clean_elite_repair.png}
+  \caption{Elite users per year, naive split vs repaired years.}
+\end{subfigure}
+\caption{Two cleaning decisions. \found{70\% of the empty prices belong to categories that do not use prices, and that the 2020 drop of Elite users was a parsing bug affecting 10,210 users.}}
+\label{fig:cleaning}
+\end{figure}
+
+Shared coordinates are not errors by themselves (several shops can sit in one building), so we only flag a point as a likely placeholder when at least three businesses share it \emph{and} the address is missing. The 2022 Yelp-wide user totals describe users \emph{today}, and for 6.2\% of the users whose reviews are all in our data, the declared average stars do not even match their own reviews, so they are never model inputs.

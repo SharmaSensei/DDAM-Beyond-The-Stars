@@ -1,0 +1,64 @@
+\paragraph{Key terms.} Table~\ref{tab:terms} explains, in plain words, the technical terms used in the rest of the report.
+
+{\small
+\setlength{\tabcolsep}{4pt}
+\begin{xltabular}{\textwidth}{@{}>{\raggedright\arraybackslash}p{3.6cm} Y@{}}
+\caption{Key terms used in this report.}\label{tab:terms}\\
+\toprule
+Term & Meaning in this project \\
+\midrule
+\endfirsthead
+\multicolumn{2}{@{}l}{\footnotesize\itshape Table~\ref{tab:terms} (continued)}\\
+\toprule
+Term & Meaning in this project \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+\multicolumn{2}{@{}l}{\textbf{Data and analysis}} \\
+Latest rating & The most recent review of a user at a business, so each person has one opinion per place. \\
+Eligible rating & A rating whose business has at least five other ratings, so the comparison with ``the others'' is reliable. \\
+Leave-one-out & A value computed without the item it is used for (e.g.\ the business mean without this rating), so nothing is compared with itself. \\
+Shrinkage ($\lambda$, $m$, $k$) & Adding $\lambda$ (or $m$, $k$) neutral ratings to a mean. Large groups barely change; small groups are pulled toward the average. \\
+Rank score & Share of the other reviewers of the same business that a rating is above, minus the share it is below. From $-1$ to $+1$. \\
+Reviewer scale ($b$) & A reviewer's shrunk average score: above 0 means generous, below 0 means strict, compared with others at the same places. \\
+\code{local\_share} & Share of a user's Yelp reviews that are in Philadelphia. Below 0.1 = likely visitor; at least 0.5 = local. \\
+Snapshot column & A value saved once in 2022 (e.g.\ Yelp-wide review count), not at the time of the review. \\
+Year-centring & Subtracting the mean score of each year, so a platform-wide drift is not read as a personal change. \\
+Spearman correlation & Correlation between two rankings; 1 means the same order. \\
+Split-half reliability & Each person's ratings are split into two random halves; the correlation of the halves, corrected to full length (Spearman--Brown), shows how stable a measure is (1 = fully stable). \\
+Bootstrap interval & Re-draw businesses (or weeks) with replacement many times and recompute; the middle 95\% of results is the interval. \\
+Placebo & A comparison that should show no effect (e.g.\ stranger vs stranger); it checks that the method does not create one. \\
+Funnel plot, $z$-score & The band where values would fall if crowds were random; $z$ is the distance from the mean in units of that random spread. \\
+$\eta^2$ (eta squared) & Share of the total variation explained by a grouping, from 0 to 1. \\
+\midrule
+\multicolumn{2}{@{}l}{\textbf{Spark}} \\
+Partition & A chunk of a table processed by one core. \\
+Shuffle & Moving rows between partitions so that equal keys meet (for joins, \code{groupBy}, windows). Usually the most expensive step. \\
+Broadcast join & The small table is copied to every core, so the large table does not need a shuffle. Used below the broadcast threshold (10~MB). \\
+Sort-merge join & Both tables are shuffled and sorted by the key, then merged. Used when both sides are large. \\
+AQE & Adaptive query execution: Spark adjusts the plan while running, e.g.\ merges many small partitions. \\
+Physical plan & The steps Spark really runs (joins, shuffles, sorts), shown by \code{explain()}. \\
+Window function & A value computed over related rows (e.g.\ all earlier reviews of a business) without collapsing them. \code{rangeBetween(unboundedPreceding, -1)} means ``all earlier days, not today''. \\
+UDF & A user-defined Python function. Slower than Spark's built-in functions, so we use none. \\
+Parquet checkpoint & A result written to Parquet files and read back, so later steps do not recompute it. \\
+\code{persist} / cache & Keep a result in memory for reuse within the same session. \\
+Grain assert & A check that a table has exactly one row per intended key (e.g.\ one per user--business pair), which catches joins that duplicate rows. \\
+\code{noop} write & Spark computes the whole result but writes nothing; used to time a job fairly. \\
+Hash key (\code{xxhash64}) & A 64-bit number computed from an id: smaller than the text id and the same in every run. \\
+\midrule
+\multicolumn{2}{@{}l}{\textbf{Machine learning}} \\
+Data leakage & A model input that uses information not available at prediction time, which makes results look better than they are. \\
+Time split, frozen model & Train on the past, tune on the next year, test once on the year after. A frozen model is not changed after tuning. \\
+Precision, recall & Precision: share of flagged reviews that are really negative. Recall: share of negative reviews that are flagged. \\
+PR-AUC, ROC-AUC & Ranking quality over all cutoffs. A random score gets a PR-AUC equal to the share of negatives and a ROC-AUC of 0.5; 1 is perfect. \\
+Baseline & A simple rule with no fitting (e.g.\ the past share of negative reviews) that a model must beat. \\
+Class weights & Training weights so that the rare and the common class count equally. \\
+Logistic regression, random forest & A linear model of the odds of a negative review; and many decision trees that vote. \\
+Impurity importance & How much a forest's splits on an input improve the purity of the groups; a rough measure of how much the forest uses it. \\
+K-means, bisecting K-means & K-means puts reviewers into $k$ groups around $k$ centres. Bisecting K-means splits one group in two at a time (greedy: a split cannot be undone). \\
+Clipping & Replacing values below the 1st or above the 99th percentile by those percentiles, so extreme users do not pull a centre. \\
+Silhouette & How much closer a point is to its own cluster than to the next one, from $-1$ to 1. \\
+ARI & Adjusted Rand index: agreement of two groupings, 1 = identical, 0 = what chance gives. \\
+\end{xltabular}
+}

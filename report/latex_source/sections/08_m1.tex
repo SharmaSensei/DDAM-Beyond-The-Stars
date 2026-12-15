@@ -1,0 +1,96 @@
+\section{M1 (supervised): Early warning of negative reviews}
+\label{sec:m1}
+
+\paragraph{Why.} If A1's personal scale is real, it should also help to \emph{predict} ratings on data never seen. M1 asks: using only what was known before a review was written, can we flag the reviews that will be negative (1--2\st), and how much does the reviewer's history add to the business's history? A business or Yelp could use such a score to look at risky reviews early.
+
+\subsection{Task, inputs and leakage control}
+
+\paragraph{Label, metric and split.} One row is one review event (all 967,871, repeated visits included); the label is 1 for 1--2 stars. About one review in five is negative, so we use \textbf{PR-AUC}, which focuses on the rare class (a constant score gets the negative rate), with ROC-AUC as a second measure. A random split would train on the future, so we split by time: train up to 2017 (657,350 reviews), tune on 2018 (103,621), test once on 2019 (101,183) and check the frozen models on 2020--21 (103,125).
+
+\paragraph{Point-in-time inputs (Table~\ref{tab:m1inputs}).} Every input uses reviews of \emph{earlier days} only: windows over a day number with \code{rangeBetween(unboundedPreceding, -1)}, partitioned by business or user, so reviews of the same day never see each other (37.6\% of reviews share a reviewer-day with another review). Means and shares are shrunk toward the city-wide history of the day before ($k = 10$ for businesses, $k = 5$ for reviewers). The three groups of inputs define the two data versions: \textbf{A} = business history, \textbf{B} = A + reviewer history (H) + profile and repeat visits (P); A+H is the step in between. Snapshot columns are never inputs; adding category and price changes the 2018 PR-AUC only marginally.
+
+\begin{table}[ht]
+\centering
+\caption{The 17 inputs, all computed from earlier days only.}
+\label{tab:m1inputs}
+\small
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{2.2cm} >{\raggedright\arraybackslash}p{5.3cm} Y@{}}
+\toprule
+Group & Inputs & Meaning \\
+\midrule
+A: business (6) & \code{b\_log\_n}, \code{b\_mean\_s}, \code{b\_neg\_s}, \code{b\_neg\_365\_s}, \code{b\_log\_age}, \code{b\_has\_hist} & number of earlier reviews, shrunk mean, shrunk share of 1--2\st{} (all time, last 365 days), age on Yelp, any history \\
+H: reviewer (6) & \code{u\_log\_n}, \code{u\_mean\_s}, \code{u\_neg\_s}, \code{u\_scale}, \code{u\_log\_days\_first}, \code{u\_has\_hist} & the same for the reviewer, plus an A1-style scale from earlier deviations and days since their first Philadelphia review \\
+P: profile, repeat (5) & \code{u\_log\_acct\_age}, \code{u\_has\_acct\_age}, \code{u\_elite\_prev}, \code{rep\_is\_repeat}, \code{rep\_prev\_day\_mean} & account age, Elite in the \emph{previous} year, repeat visit and the stars of the last earlier visit \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\paragraph{Leakage tests.} All eight tests passed. The two key ones: (i)~\emph{truncation}: rebuilding all features from data cut at 30~June 2016 gives 0 differences for the 507,237 events up to that day; (ii)~\emph{perturbation}: changing the stars of every review on that day changes 0 earlier or same-day features but 8,581 later ones, so the test would catch a leak. The others cover same-day history, first-day counts, independent joins, an allowed-column list, cold-start events and agreement of the point-in-time scale with A1 (Spearman 0.96).
+
+\subsection{Models, baselines and tuning}
+
+We compare \textbf{logistic regression} (LR: simple, fast, readable coefficients) and \textbf{random forest} (RF: finds thresholds and interactions itself), both with class weights that give the two classes equal total weight. Grids were fixed in advance: LR regularisation $\{0, 0.001, 0.01, 0.1\}$ $\times$ ridge or lasso for A, A+H and B; RF with 100 trees, depth $\{6, 10\}$ $\times$ minimum leaf $\{1, 100\}$ for A and B, with depth 14 added only after a run-time check (a depth-10 forest trained in 2.3 minutes, under our 10-minute limit), never because of a score. When settings were within 0.001 of the best 2018 PR-AUC, we took the simplest one, then froze the five models and scored 2019 once. A model must beat more than chance, so we add two rules without fitting: \textbf{base\_a}, the business's shrunk past negative share, and \textbf{base\_b}, the reviewer's past negative share shrunk toward base\_a.
+
+\subsection{Results}
+
+\begin{table}[ht]
+\centering
+\caption{Frozen models on the 2019 test year (101,183 reviews, 21.6\% negative). The last three columns use the cutoff chosen on 2018 for 40\% precision.}
+\label{tab:m1main}
+\small
+\begin{tabular}{@{}l l c c r c c@{}}
+\toprule
+Version & Model & PR-AUC & ROC-AUC & Alerts & Precision & Recall \\
+\midrule
+--- & constant & 0.216 & 0.500 & --- & --- & --- \\
+A & base\_a (rule) & 0.505 & 0.757 & 34,208 & 40.7\% & 63.9\% \\
+B & base\_b (rule) & 0.528 & 0.778 & 36,823 & 40.5\% & 68.4\% \\
+\midrule
+A & LR & 0.518 & 0.764 & 35,160 & 40.7\% & 65.6\% \\
+A & RF & 0.516 & 0.764 & 35,721 & 40.6\% & 66.4\% \\
+A+H & LR & 0.567 & 0.802 & 39,770 & 41.0\% & 74.6\% \\
+\textbf{B} & \textbf{LR} & \textbf{0.575} & \textbf{0.806} & 40,097 & 41.1\% & \textbf{75.5\%} \\
+B & RF & 0.562 & 0.805 & 39,542 & 41.4\% & 74.9\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Business history alone} is almost fully captured by the simple rule: LR A and RF A (0.518, 0.516) are only slightly above base\_a (0.505).
+
+\paragraph{The reviewer adds a clear gain (Table~\ref{tab:m1main}, Figure~\ref{fig:m1pr}).} Our main comparison, fixed before the test, is LR B minus LR A: $+0.057$ PR-AUC (95\% interval 0.054--0.060, bootstrap over the weeks of 2019). RF shows the same ($+0.046$, 0.043--0.049). 87\% of the gain already comes with the general reviewer history (A+H, $+0.049$); profile and repeat visits add $+0.007$. Both B models are clearly above the reviewer rule. At the same 41\% precision, LR B catches 75.5\% of negative reviews against 65.6\% for LR A. The 40\% cutoff flags about 40\% of all reviews, so it is a broad screen; the top of the ranking is more useful: the 5\% highest-scored reviews of LR B are 78.1\% negative (top 1\%: 91.4\%).
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=0.8\textwidth]{m1_1_pr.png}
+\caption{Precision--recall curves on 2019, business-only models (left) and Version B (right), with their rule and the constant score. \found{with business history only, models and rule overlap, while with reviewer information both models are above the rule at every recall level.}}
+\label{fig:m1pr}
+\end{figure}
+
+\paragraph{Who gains (Table~\ref{tab:m1groups}).} On a reviewer's first Philadelphia day (38\% of 2019 reviews) there is no local history, so B adds almost nothing (0.598 $\rightarrow$ 0.605). The whole gain comes from returning reviewers (0.451 $\rightarrow$ 0.549). On 2020--21 the frozen models keep their quality: the PR-AUC of LR B is 2.70 times that of the constant score (2019: 2.67) with ROC-AUC 0.821; PR-AUC rises partly because negatives were more common.
+
+\begin{table}[ht]
+\centering
+\caption{PR-AUC by group (each group has its own negative rate, equal to the PR-AUC of a constant score).}
+\label{tab:m1groups}
+\small
+\begin{tabular}{@{}l r c c c c c c c@{}}
+\toprule
+Group & Reviews & Negative & LR A & LR B & RF A & RF B & base\_a & base\_b \\
+\midrule
+2019, first Philadelphia day & 38,145 & 27.0\% & 0.598 & 0.605 & 0.596 & 0.596 & 0.583 & 0.583 \\
+2019, returning reviewer & 63,038 & 18.3\% & 0.451 & \textbf{0.549} & 0.448 & 0.531 & 0.438 & 0.484 \\
+2020--21, all & 103,125 & 23.2\% & 0.559 & \textbf{0.626} & 0.555 & 0.613 & 0.544 & 0.584 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Which inputs matter (Figure~\ref{fig:m1imp}).} In the forest, the three business-history inputs hold about 71\% of the importance and the reviewer's past negative share 11\%. LR coefficients of the business inputs must be read together: \code{b\_neg\_s} correlates 0.95 with \code{b\_neg\_365\_s} and $-0.93$ with \code{b\_mean\_s}, so its negative sign does not mean that a worse past lowers the risk. The reviewer signs are clear: a higher personal negative share raises the risk; a more generous scale, last year's Elite badge and an older account lower it.
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=0.68\textwidth]{m1_2_importance.png}
+\caption{Version B inputs: LR coefficients per standard deviation (left), RF impurity importance (right). \found{the forest relies mostly on business history and then on the reviewer's past negative share, while the LR spreads the weight over correlated inputs.}}
+\label{fig:m1imp}
+\end{figure}
+
+\paragraph{Answer to M1.} Using only earlier days, the models flag negative reviews far better than chance (PR-AUC 0.575 vs 0.216), and the reviewer's history adds a clear, stable gain over the business's history ($+0.057$ for LR, interval 0.054--0.060; $+0.046$ for RF). LR and RF perform about the same, so we prefer LR for its simplicity and readable coefficients. The gain comes from returning reviewers and mainly from their general rating history. This is prediction, not cause: the reviewer's past helps to rank reviews, but does not tell whether the reason is a strict scale, the places they choose or a bad earlier visit.

@@ -1,0 +1,72 @@
+\section{A3: Do friends rate the same place alike?}
+\label{sec:a3}
+
+\paragraph{Why.} People go out with friends, read each other's reviews and often share tastes. If friends rate the same place alike, a business's ratings are less independent than they look. We ask whether two friends who review the same business agree more than strangers who reviewed it \emph{around the same time}, and whether this fades with time.
+
+\subsection{Method}
+
+We join the friendship edges with the latest ratings of both friends at the same business; the earlier review is the \emph{anchor}, the later one the \emph{friend}. This gives 528,588 observations from 116,144 pairs at 7,609 businesses (0.61\% on the same day, median gap 589 days). Comparing friends with all other reviewers would be unfair, because ratings at a business change over time and reviews written close together agree more anyway. So for every observation we find a time-matched \emph{stranger}: same business, not the anchor, no recorded friendship with the anchor, in the same time bin as the friend, at most 365 days from the friend's review and the closest in date. To avoid a self-join over all reviews of a business, we only search the five reviews before and after the friend's review in the business's date order (a bounded window on a position number). 98.6\% of observations find a stranger, a median 0--2 days from the friend's review. The second-closest stranger is a \emph{placebo}: two strangers should differ by zero, otherwise the matching is biased. We compare the star gap to the anchor, $|\text{anchor} - \text{other}|$; the \emph{friend advantage} is the stranger gap minus the friend gap. Intervals come from a bootstrap over businesses (500 replicates), not naive $p$-values.
+
+\subsection{Results}
+
+\paragraph{Friends agree more (Table~\ref{tab:a3main}, Figure~\ref{fig:a3}a).} A friend's stars are 0.84 stars from the anchor's, against 1.03 for a time-matched stranger: the friend advantage is 0.18 stars (interval 0.17--0.20), an 18\% smaller gap, and friends give exactly the same stars more often (38.8\% vs 34.0\%). The placebo is zero ($+0.001$), so the matching creates no difference. The result is not driven by popular places: without the ten largest businesses it is 0.19, and counting each business once gives 0.26.
+
+\begin{table}[ht]
+\centering
+\caption{Star gap to the anchor's rating, friend (F) vs time-matched stranger (S), by days between the two reviews. Advantage = S gap $-$ F gap (95\% bootstrap interval over businesses). Exact: \% of identical stars.}
+\label{tab:a3main}
+\small
+\begin{tabular}{@{}l r c c c c c@{}}
+\toprule
+Days between & Obs. & F gap & S gap & Advantage [95\% CI] & Exact F / S (\%) & Placebo \\
+\midrule
+same day & 810 & 0.372 & 0.935 & 0.563 [0.460, 0.666] & 69.0 / 45.1 & $-0.058$ \\
+1--30 & 25,054 & 0.719 & 0.983 & 0.264 [0.244, 0.284] & 45.7 / 36.4 & $-0.002$ \\
+31--365 & 158,483 & 0.822 & 0.992 & 0.170 [0.159, 0.181] & 39.8 / 35.2 & $-0.003$ \\
+over 1 year & 336,946 & 0.863 & 1.045 & 0.182 [0.167, 0.196] & 37.8 / 33.2 & $+0.003$ \\
+\midrule
+\textbf{all} & \textbf{521,293} & \textbf{0.843} & \textbf{1.026} & \textbf{0.183 [0.170, 0.195]} & \textbf{38.8 / 34.0} & $\mathbf{+0.001}$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[ht]
+\centering
+\begin{subfigure}[t]{0.37\textwidth}
+  \centering
+  \includegraphics[width=\linewidth]{a3_1a_gaps.png}
+  \caption{Mean star gap to the anchor.}
+\end{subfigure}\hfill
+\begin{subfigure}[t]{0.61\textwidth}
+  \centering
+  \includegraphics[width=\linewidth]{a3_2_fade_fine_bins.png}
+  \caption{Friend advantage in eight finer time bins (95\% intervals).}
+\end{subfigure}
+\caption{Friends vs strangers. \found{a friend's stars are closer to the anchor's in every time bin, and that the advantage drops during the first month (0.56 $\rightarrow$ 0.23 stars) and then stays at 0.17--0.20 stars for years.}}
+\label{fig:a3}
+\end{figure}
+
+\paragraph{Does it fade? (Figure~\ref{fig:a3}b).} The advantage falls from 0.56 stars on the same day to 0.34 within a week and 0.23 within a month, then stays flat at 0.17--0.20 for up to four years and more. Two checks explain the curve. Friends review the same business on the same day 9.6 times more often than two random reviewers of it (0.61\% vs 0.06\%), so the same-day agreement is most likely a shared visit. And in the 11,134 pairs observed both at short gaps ($\leq 30$ days) and long gaps ($>1$ year), the advantage drops only from 0.205 to 0.173 (difference 0.03, interval 0.01--0.06), against 0.09 in the pooled data: most of the early fade comes from \emph{which} friends review close together, not from the same friends agreeing less over time.
+
+\paragraph{Same taste or same scale? (Table~\ref{tab:a3scale}).} Friends might simply both be generous (A1). They are also much more active than the strangers, and activity relates to rating style. So we keep the 300,139 observations where anchor, friend and stranger all have an A1 scale measured at \emph{other} businesses, and remove each person's scale from their rating. In this balanced subset the raw advantage is 0.125 instead of 0.183, so about a third of the first result was an activity difference (strangers who have friends themselves give a similar 0.135). Removing the scales keeps 90\% of the rest (0.113 stars): friends' scales are only 0.05 stars more alike than a stranger's. Other matching settings (90-day limit, ten neighbours) give the same 0.18, with the placebo at zero.
+
+\begin{table}[ht]
+\centering
+\caption{Friend advantage when all three reviewers have a measured scale, before and after removing each reviewer's scale.}
+\label{tab:a3scale}
+\small
+\begin{tabular}{@{}l r c c c@{}}
+\toprule
+Days between & Obs. & Raw advantage & Scale removed & Kept \\
+\midrule
+same day & 349 & 0.355 & 0.277 & 78\% \\
+1--30 & 15,006 & 0.206 & 0.175 & 85\% \\
+31--365 & 97,919 & 0.126 & 0.113 & 89\% \\
+over 1 year & 186,865 & 0.118 & 0.108 & 91\% \\
+\midrule
+\textbf{all} & \textbf{300,139} & \textbf{0.125 [0.117, 0.136]} & \textbf{0.113 [0.106, 0.122]} & \textbf{90\%} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Answer to A3.} Friends rate the same business more alike than strangers who reviewed it at the same time: 0.18 stars closer (interval 0.17--0.20) and 4.8 percentage points more often identical, while two strangers differ by 0.001. The advantage is largest on the same day (0.56), when friends most likely visited together, and then stays at 0.17--0.20 stars for years; within the same pairs it falls by only 0.03. About a third of the raw advantage is an activity difference, and 90\% of the rest survives removing each person's scale, so it is shared taste or information, not a shared scale. The friendship graph has no dates, so we cannot separate taste from influence.

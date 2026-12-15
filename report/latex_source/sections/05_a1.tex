@@ -1,0 +1,84 @@
+\section{A1: Do reviewers have a personal rating scale?}
+\label{sec:a1}
+
+\paragraph{Why.} If some people are systematically more generous than others, a business's average partly reflects \emph{who} reviewed it. Before correcting rankings (A2) or comparing friends (A3), we need to know whether such a scale exists, how large and how stable it is, and whether experience, the Elite badge or being a likely visitor shifts it.
+
+\subsection{Method}
+
+We use the latest rating per user--business pair. A rating is \emph{eligible} if its business has at least five other ratings (930,905 ratings, 99.4\%, at 13,438 businesses). One \code{groupBy} per business gives its number of ratings, star sum and count of each star value; subtracting the rating itself gives the leave-one-out values without a self-join. From them we compute three measures of ``how far above the others'':
+\begin{itemize}
+  \item \textbf{raw deviation} $r - \bar r_{\text{others}}$ (stars): easy to read but bounded. Where the others average 4.6, the most generous rating is only $+0.4$, the harshest $-3.6$;
+  \item \textbf{headroom deviation}: the raw deviation divided by the room available ($5-\bar r$ above, $\bar r-1$ below), the obvious fix for the ceiling;
+  \item \textbf{rank score} (main): the share of the others you rated \emph{above} minus the share you rated \emph{below}. It lies in $[-1,1]$, compares positions instead of distances (stars are ordinal) and is zero when everybody gives the same stars.
+\end{itemize}
+Example: where 80\% of the others gave 5\st{} and 20\% gave 4\st{} ($\bar r = 4.8$), a 5\st{} rating scores $+0.2$ raw and $+0.2$ in rank but $+1.0$ (the maximum) in headroom. The reviewer scale is $b = \sum\text{score}/(n+5)$ over the eligible ratings; we keep the 36,551 reviewers with at least five (571,659 ratings).
+
+\subsection{Results}
+
+\paragraph{The five-star ceiling (Figure~\ref{fig:a1ceiling}).} At the best places (mean 4.5--5), 80.7\% of ratings are five stars, so the raw deviation has on average 0.32 stars of room above and 3.68 below. Raw and rank deviations average exactly zero inside every business by construction. Headroom does not: it calls the typical rating generous at good places ($+0.68$) and harsh at weak ones ($-0.59$), and it gives the median rating the maximum $+1$ wherever the mean is four or more. It finds generosity where there is only the ceiling. The rank score stays centred in every bin.
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=0.66\textwidth]{a1_1_ceiling.png}
+\caption{The three measures by business mean (930,905 eligible ratings; boxes: middle 50\%, whiskers: 10--90\%, dots: mean). \found{at the best places 80.7\% of ratings are five stars, so raw deviations have almost no room above the mean, and that the naive headroom fix turns this ceiling into fake generosity, while the rank score stays centred in every bin.}}
+\label{fig:a1ceiling}
+\end{figure}
+
+\paragraph{Trait or noise? (Table~\ref{tab:a1rel}).} If the scale is a habit, two halves of the same person's ratings should agree. We split each reviewer's ratings with a hash of the review id and kept the 12,051 reviewers with five or more eligible ratings in each half. In rank, the halves correlate at 0.56, a Spearman--Brown reliability of 0.72. From the covariance of the halves, 12.4\% of the variation inside a business is a stable reviewer trait, and a typical reviewer sits 0.40 stars (0.18 in rank) above or below the others. The data imply a shrinkage weight of about 7, close to the $\lambda = 5$ we fixed in advance.
+
+\begin{table}[ht]
+\centering
+\caption{Split-half reliability and size of the stable trait (12,051 reviewers). $\rho_{\text{visited}}$: Spearman correlation between a reviewer's scale and the mean of the businesses they visited.}
+\label{tab:a1rel}
+\small
+\begin{tabular}{@{}l c c c c c c@{}}
+\toprule
+Measure & $r$ halves & Spearman--Brown & Trait share & SD of trait & Implied $\lambda$ & $\rho_{\text{visited}}$ \\
+\midrule
+raw (stars) & 0.535 & 0.697 & 0.124 & 0.399 & 7.1 & 0.053 \\
+headroom & 0.571 & 0.727 & 0.134 & 0.247 & 6.5 & \textbf{0.353} \\
+\textbf{rank (main)} & \textbf{0.558} & \textbf{0.717} & \textbf{0.124} & \textbf{0.181} & \textbf{7.1} & \textbf{0.054} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Choosing the main measure.} Our rule, fixed in advance, kept rank unless another measure was more than 0.05 more reliable. Headroom is only 0.010 more reliable and is clearly tied to the level of the places a person visits ($\rho = 0.35$ vs 0.05): it partly measures \emph{where} people go, not \emph{how} they rate. Rank stays the main measure. Its distribution is centred at zero and narrow (median $+0.01$, middle half $-0.10$ to $+0.12$; Figure~\ref{fig:a1dist}a), while headroom would call 80.8\% of the same reviewers generous.
+
+\paragraph{Experience, Elite and visitors (Table~\ref{tab:a1effects}).} The average score drifts over the years (rank from $+0.14$ in 2006 to $-0.02$ in 2021--22), so time comparisons use year-centred scores. The first three rows compare the \emph{same person} at different times, which removes personality. With experience the scale drifts slightly toward harshness ($-0.026$ in rank after the first five ratings), a few hundredths on a $[-1,1]$ scale; early and later scales still agree moderately (Spearman 0.45). Ratings in Elite years are slightly lower than in the years before the badge, but exactly equal to those in the lapsed years after it, so the small drop is time, not the badge. Likely visitors (\code{local\_share} below 0.1) are as generous as locals in rank, but 0.09 stars higher in raw stars (Figure~\ref{fig:a1dist}b).
+
+\begin{table}[ht]
+\centering
+\caption{Experience, Elite and visitors (year-centred scores in the first three rows; 95\% intervals). ``Mostly elsewhere'': less than 10\% of the user's Yelp reviews are in Philadelphia; ``mostly local'': at least 50\%.}
+\label{tab:a1effects}
+\small
+\begin{tabularx}{\textwidth}{@{}Y r c c@{}}
+\toprule
+Comparison & Users & Rank score & Raw (stars) \\
+\midrule
+Same person: later ratings $-$ first 5 & 15,266 & $-0.026$ ($-0.030$, $-0.021$) & $-0.030$ ($-0.039$, $-0.020$) \\
+Same person: Elite years $-$ years before Elite & 1,891 & $-0.018$ ($-0.029$, $-0.008$) & $+0.018$ ($-0.004$, $+0.039$) \\
+Same person: Elite years $-$ lapsed years after Elite & 765 & $\phantom{-}0.000$ ($-0.018$, $+0.018$) & $+0.010$ ($-0.029$, $+0.049$) \\
+Mostly elsewhere vs mostly local (group means) & 6,205 / 18,095 & $+0.008$ vs $+0.011$ & $+0.094$ vs $+0.002$ \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{figure}[ht]
+\centering
+\begin{subfigure}[t]{0.42\textwidth}
+  \centering
+  \includegraphics[width=\linewidth]{a1_2_b_rank.png}
+  \caption{Reviewer scale in rank ($\lambda = 5$, 36,551 reviewers).}
+\end{subfigure}\hfill
+\begin{subfigure}[t]{0.55\textwidth}
+  \centering
+  \includegraphics[width=\linewidth]{a1_5_visitors_locals.png}
+  \caption{Visitors vs locals at the same places, rank (left) and raw stars (right), mean and 95\% interval.}
+\end{subfigure}
+\caption{The reviewer scale. \found{most active reviewers rate close to the others (symmetric around zero with thin tails), and that likely visitors look more generous only in raw stars, not in rank.}}
+\label{fig:a1dist}
+\end{figure}
+
+The same pattern appears three times: very active users ($+0.03$ stars), Elite vs before ($+0.02$) and visitors ($+0.09$) look more generous in raw stars but not in rank. These gaps come from \emph{how far} ratings move on a bounded scale, not from rating above more people. This is exactly the bounded-scale problem raised at checkpoint~1, and the strongest argument for rank. The results do not change with $\lambda = 0$ or 20 (reviewer order Spearman 0.99), with ten other ratings per business (reliability 0.717) or with a visitor cut of 0.2.
+
+\paragraph{Answer to A1.} Reviewers carry a stable personal scale: split-half reliability 0.72, about 12\% of the variation inside a business, about 0.4 stars for a typical reviewer. We measure it by rank because ratings pile up at five stars; unlike the naive headroom fix, rank is unrelated to the level of the places visited. The scale becomes slightly harsher with experience, does not change with the Elite badge, and likely visitors are as generous as locals in rank.

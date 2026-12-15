@@ -1,0 +1,73 @@
+\section{Spark design choices and S1}
+\label{sec:spark}
+
+All notebooks run PySpark 4.3.0 in local mode on one laptop (16 cores, 6~GB driver memory), started from one shared \code{setup\_spark.py}: 16 shuffle partitions (one per core, instead of the default 200), adaptive query execution (AQE) on, a 10~MB broadcast threshold and UTC time. M1 ran with two cores so that the depth-14 forests fit in memory. The data stays in \code{work/}, which is not in the repository. Table~\ref{tab:sparkchoices} lists the main choices; most follow one idea: keep large tables narrow, aggregate before joining, and never join a large table with itself.
+
+\begin{table}[ht]
+\centering
+\caption{Main Spark choices by notebook.}
+\label{tab:sparkchoices}
+\small
+\begin{tabularx}{\textwidth}{@{}l Y Y@{}}
+\toprule
+Notebook & Choice & Why \\
+\midrule
+all & Parquet checkpoints read back after expensive steps; built-in functions only; grain assert after every join & short lineage; no UDF overhead; a join that duplicates rows stops the run \\
+02a--c & array functions to repair category and Elite lists; flags instead of deletions & the bugs were in parsing; later notebooks decide what to exclude \\
+A1, A2 & per-business counts of each star value and per-reviewer totals, then leave-one-out by subtraction; halves by \code{xxhash64(review\_id)} & no self-join; a random split that is the same in every run \\
+A3 & 64-bit hash keys (edges 17.6 $\rightarrow$ 4.75~MB); stranger search in a $\pm5$ position window & the edge join is broadcast; matching is linear, not a self-join per business \\
+M1 & daily aggregates, then windows with \code{rangeBetween(unboundedPreceding, -1)}; ML pipelines with a weight column; training vectors cached & point-in-time by construction; the grid does not recompute features \\
+M2 & scaled table repartitioned to 16 and persisted for 90 fits; silhouette with \code{ClusteringEvaluator}; ARI from a contingency \code{groupBy} & the k-loop reads the same data 90 times; all metrics stay in Spark \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\paragraph{S1 design.} S1 tests our two heaviest workloads, written in a simple form: \textbf{W1}, the friend co-review join of A3 (edges $\bowtie$ ratings $\bowtie$ ratings), and \textbf{W2}, the history windows of M1. W1 reproduces A3's 528,588 rows. Each setting is timed with a \code{noop} write (the full result is computed, nothing is written): one warm-up, three timed runs, median reported. Every setting must give the same rows and checksum as the baseline, so only speed is compared, one factor at a time.
+
+\paragraph{Scaling (Figure~\ref{fig:s1}a).} W2 reads ten times more rows on full than on small but takes only 1.9 times longer (0.74 $\rightarrow$ 1.41~s): at this size most of the time is fixed overhead. W1 grows slowly up to medium (0.44 $\rightarrow$ 0.92~s), then jumps to 6.59~s on full: 2.3 times more rows but 7.2 times more time. The jump comes from the \emph{plan}: on small and medium both joins are broadcast joins with no shuffle, while on full the latest ratings (about 20~MB) pass the 10~MB threshold and the second join becomes a sort-merge join with two shuffles. The tiers are not random samples (small has 2.1 times more friend ties per review than full).
+
+\begin{figure}[ht]
+\centering
+\begin{subfigure}[t]{0.53\textwidth}
+  \centering
+  \includegraphics[width=\linewidth]{s1_1_time_vs_size.png}
+  \caption{Time vs rows read, start settings.}
+\end{subfigure}\hfill
+\begin{subfigure}[t]{0.43\textwidth}
+  \centering
+  \includegraphics[width=\linewidth]{s1_2_partitions_aqe.png}
+  \caption{W2 on full: shuffle partitions $\times$ AQE.}
+\end{subfigure}
+\caption{Cost of the two heaviest workloads. \found{time follows the physical plan more than the data size, and that the default 200 shuffle partitions make the windows 20 times slower without AQE and 3.5 times slower with it.}}
+\label{fig:s1}
+\end{figure}
+
+\begin{table}[ht]
+\centering
+\caption{Execution choices on the full tier (median of three runs after a warm-up; min--max in brackets). BHJ = broadcast hash join, SMJ = sort-merge join.}
+\label{tab:s1}
+\small
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}l l r l r@{}}
+\toprule
+Block & Setting & Seconds & Plan & Ratio \\
+\midrule
+E1: W1 join & auto, 10~MB (baseline) & 6.59 [6.53--7.05] & 1 BHJ, 1 SMJ, 2 shuffles & 1.00 \\
+ & no broadcast & 6.67 [6.61--6.85] & 2 SMJ, 4 shuffles & 1.01 \\
+ & 64~MB threshold (exploratory) & 2.27 [2.15--2.29] & 2 BHJ, no shuffle & 0.34 \\
+\midrule
+E2: W2 windows & 16 partitions, AQE on (baseline) & 1.41 [1.41--1.45] & 16 partitions & 1.00 \\
+ & 16 partitions, AQE off & 1.27 [1.25--1.48] & 16 partitions & 0.90 \\
+ & 200 partitions, AQE off & 28.08 [27.86--28.47] & 200 partitions & 19.9 \\
+ & 200 partitions, AQE on & 4.90 [4.79--4.96] & 17 after merging & 3.48 \\
+\midrule
+E3: W2 + 3 queries & recompute & 3.08 [2.98--3.40] & --- & 1.00 \\
+ & persist & 2.79 [2.61--2.84] & --- & 0.91 \\
+ & Parquet checkpoint & 4.17 [4.12--4.55] & writes 26~MB & 1.35 \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\paragraph{Execution choices (Table~\ref{tab:s1}).} \emph{Join strategy (E1):} with no broadcast at all W1 takes the same time (6.67~s) despite four shuffles, so the first join is cheap and the cost is in the second. Broadcasting the ratings too (64~MB threshold) is 2.9 times faster; we added this setting after seeing the scaling result, so it is exploratory, and it broadcasts a table that grows with the data. \emph{Shuffle partitions and AQE (E2)} is the largest effect: with the default 200 partitions and no AQE the windows take 28.1~s instead of 1.4~s (many tiny tasks and shuffle files). AQE merges them into 17 when reading (4.9~s) but cannot undo the 200 map-side pieces. With 16 partitions the partitions are already balanced (57,330 to 63,409 rows) and AQE has nothing to fix; 1.41 vs 1.27~s is within run-to-run variation. \emph{Reuse (E3):} \code{persist} saves about 9\% when three queries reuse W2, while a Parquet checkpoint costs 35\% more, because writing 26~MB takes longer than recomputing windows that take a second. A checkpoint pays off only for expensive recipes or results that must survive a restart, like the M1 feature table.
+
+\paragraph{Answer to S1.} At our data size both workloads are cheap, and their cost depends more on execution choices than on the tier. For joins, what matters is which side is broadcast: the fixed edge table is already broadcast and cheap, and the cost appears when the second join's input passes the threshold. For windows, matching shuffle partitions to the cores avoids a 20-fold slowdown, and AQE is a good safety net when the default is left in place. All timings come from one laptop where shuffles never cross a network, so they compare settings, not absolute performance.

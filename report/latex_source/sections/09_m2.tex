@@ -1,0 +1,71 @@
+\section{M2 (unsupervised): Reviewer profiles}
+\label{sec:m2}
+
+\paragraph{Why.} A1 gives every active reviewer one number for strictness, but people also differ in how much and what they review, how extreme their stars are and how social they are. M2 asks what kinds of reviewers make up the active community, whether two clustering algorithms agree, and (link to A1) whether strict reviewers form a profile of their own.
+
+\subsection{Features and preprocessing}
+
+The population is the 36,551 reviewers with an A1 scale (13.1\% of users); the 1,125 users with 5+ reviews left out are mostly repeat reviewers of few places, so they lack a reliable scale. Ten features cover four sides of behaviour: \emph{rating style} (A1 scale \code{b\_rank}, standard deviation of stars, share of 1\st{} or 5\st), \emph{what they review} (food share, shrunk preferred price, category diversity), \emph{activity and time} (number of ratings, days between first and last review) and \emph{social} (friends in the data, share of active years with the Elite badge). K-means uses Euclidean distance, so each preprocessing rule, fixed in advance, aims at comparable distances:
+\begin{itemize}
+  \item \textbf{Transform:} raw or $\log(1+x)$, whichever is less skewed. Activity (skewness 10.2) and friends (20.3) become logs; time in data stays raw (0.81), because its log would make the 1\% who wrote everything on one day extreme outliers.
+  \item \textbf{Clip} every feature at its 1st and 99th percentile, so a few extreme users cannot pull a centre.
+  \item \textbf{Drop} the later feature of any pair with $|r| > 0.8$: only food share and diversity ($r = -0.82$), so diversity goes and nine features remain.
+  \item \textbf{Scale} every feature by its standard deviation, so each has the same weight, without centring: Spark's bisecting K-means starts each split from the parent centre moved by a tiny amount, and with centred data the first centre is exactly zero and the first split fails. Not centring shifts all reviewers by the same constant, so distances, clusters and silhouette are unchanged (checked in the notebook).
+\end{itemize}
+
+\subsection{Choosing \texorpdfstring{$k$}{k} and comparing the algorithms}
+
+We ran K-means and bisecting K-means for $k = 2,\dots,10$ with five seeds each (90 fits, 27 minutes). The rule for $k$ was fixed in advance: among $k \geq 3$, keep stable solutions (mean seed ARI $\geq 0.80$) whose smallest cluster has at least 3\% of reviewers, then take the best mean silhouette. K-means is the main algorithm because it optimises the whole partition, while bisecting K-means is greedy. The rule picks $k = 5$ (Figure~\ref{fig:m2k}): silhouette 0.280 and seed ARI 0.999, while $k = 4$ and $k \geq 6$ give different partitions for different seeds (ARI 0.61--0.76). $k = 2$ has a higher silhouette (0.364) but only splits off one group of 21\%. The cost falls by 9--12\% per extra cluster up to $k = 5$ and by about 5\% after. A silhouette of 0.28 is modest: reviewers vary along continua, so the clusters are useful summaries, not natural types.
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=\textwidth]{m2_1_k_choice.png}
+\caption{Silhouette, seed stability and cost for $k = 2$--10 (five seeds). \found{$k = 5$ is the only K-means solution with $k \geq 3$ that is both best in silhouette (0.280) and fully stable across seeds (ARI 0.999).}}
+\label{fig:m2k}
+\end{figure}
+
+\paragraph{K-means vs bisecting K-means.} They agree at ARI 0.60 (0.57--0.60 over all 25 seed pairs), ``poor'' on our fixed scale. Since each is stable alone, the difference is systematic. Every K-means cluster has a bisecting partner holding 59--98\% of its members, and matched centres are only 0.21--0.95 $z$ apart, against at least 2.34 between different K-means centres: both find the same five centres but draw different borders. The first split, the same for both, separates the 21\% Elite, well-connected and active reviewers; bisecting K-means can never undo it, so it has to cut the Veteran profile (C4) in two (59\% / 41\%). This is the cost of the greedy approach and why we prefer K-means. The profiles are also not just activity levels: K-means agrees with five activity groups at ARI 0.08.
+
+\subsection{The five profiles}
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=0.58\textwidth]{m2_2_profile_heatmap.png}
+\caption{Mean $z$-score of each feature per cluster (0 = average reviewer). \found{each profile is defined by two or three features (rating style for C1--C3, volume and time for C4, Elite and friends for C5), and that on strictness only the generous side stands out (C3, $z = +1.20$).}}
+\label{fig:m2heat}
+\end{figure}
+
+\begin{table}[ht]
+\centering
+\caption{The profiles in original units (medians, except mean stars and the share ever Elite). Names are ours, given after reading Figure~\ref{fig:m2heat}.}
+\label{tab:m2profiles}
+\small
+\begin{tabularx}{\textwidth}{@{}l Y Y Y Y Y@{}}
+\toprule
+& C1 Measured diners & C2 Love-or-hate all-rounders & C3 Five-star fans & C4 Veteran heavy reviewers & C5 Visiting Elites \\
+\midrule
+Reviewers & 10,618 (29\%) & 9,750 (27\%) & 6,876 (19\%) & 4,920 (13.5\%) & 4,387 (12\%) \\
+\code{b\_rank} / mean stars & $-0.06$ / 3.61 & $-0.02$ / 3.52 & $+0.19$ / 4.66 & $-0.02$ / 3.81 & $+0.01$ / 3.97 \\
+Star SD / share 1\st{} or 5\st & 1.12 / 0.36 & 1.67 / 0.75 & 0.53 / 0.80 & 1.10 / 0.40 & 0.86 / 0.36 \\
+Food share & 0.96 & 0.67 & 0.83 & 0.88 & 0.89 \\
+Ratings / years in data & 8 / 1.6 & 7 / 4.0 & 7 / 2.5 & 34 / 6.8 & 9 / 1.4 \\
+Friends / ever Elite & 1 / 6\% & 1 / 2\% & 2 / 5\% & 21 / 45\% & 22 / 100\% \\
+Local share & 0.46 & 0.60 & 0.54 & 0.55 & 0.035 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\textbf{Measured diners} review almost only food and rarely give extreme stars. \textbf{Love-or-hate all-rounders} have the widest spread, the lowest mean and a third of non-food places. \textbf{Five-star fans} nearly always give five stars and are clearly generous ($+0.41$ stars above the others at the same places). \textbf{Veteran heavy reviewers} have many ratings over many years and many friends. \textbf{Visiting Elites} were Elite in every active year but wrote only nine Philadelphia reviews; their median local share is 3.5\%, so most of their Yelp life is elsewhere. Price level separates no profile.
+
+\subsection{Link to A1: is there a strict profile?}
+
+We call the bottom quarter of \code{b\_rank} (below $-0.10$) \emph{strict}. Under our fixed rule a cluster is a ``strict profile'' if it holds most strict reviewers \emph{and} most of its members are strict. No cluster passes. The closest is Measured diners: it holds 44\% of all strict reviewers, and 38\% of its members are strict (25\% expected). The profiles do differ in \code{b\_rank} ($\eta^2 = 0.36$), but Figure~\ref{fig:m2strict} shows this comes from the generous side: 84\% of Five-star fans are generous. A check we added after seeing the heatmap shows that the clusters explain only 9\% of who is strict ($\eta^2$ of the strict flag). The solution is robust: a re-run gives ARI 1.00, other clipping 0.98--0.99, no friends feature 0.88. Without \code{b\_rank} four profiles keep 94--99\% of their members and only Five-star fans partly merge into Measured diners, so strictness sharpens the generous profile but does not create the others.
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=0.72\textwidth]{m2_3_strictness_by_cluster.png}
+\caption{A1 scale inside each profile, with the strict (bottom quarter) and generous (top quarter) cuts. \found{four profiles overlap around zero and all reach below the strict cut, while Five-star fans sit almost entirely above the generous cut: generosity defines a profile, strictness does not.}}
+\label{fig:m2strict}
+\end{figure}
+
+\paragraph{Answer to M2.} The 36,551 active reviewers fall into five profiles: Measured diners (29\%), Love-or-hate all-rounders (27\%), Five-star fans (19\%), Veteran heavy reviewers (13.5\%) and Visiting Elites (12\%), chosen by a fixed rule (best silhouette among stable solutions) and not just activity levels. Bisecting K-means finds the same centres with different borders (ARI 0.60), because its first greedy split cannot be undone. Strict reviewers do not form a profile: they lean toward Measured diners but are spread over all of them, while generosity does define one. Strictness is a personal habit that cuts across the ways people use Yelp, which fits A1.

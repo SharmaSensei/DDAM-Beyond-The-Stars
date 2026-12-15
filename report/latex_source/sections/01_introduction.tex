@@ -1,0 +1,62 @@
+\section{Introduction}
+\label{sec:intro}
+
+Two people give the same restaurant four stars. For the first, four stars is a weak score, because she gives five almost everywhere. For the second, it is high praise, because he rarely goes above three. On Yelp both ratings count the same. This is the idea behind the project: a rating is the meeting of a \emph{place} and a \emph{person}, and we want to know how much of a Yelp rating comes from the person. We asked three analytical questions, two learning questions and one optional question about Spark itself (Table~\ref{tab:questions}).
+
+\begin{table}[ht]
+\centering
+\caption{The questions of the project.}
+\label{tab:questions}
+\small
+\begin{tabularx}{\textwidth}{@{}l Y@{}}
+\toprule
+A1 & Do reviewers have a stable personal rating scale, once we account for ratings piling up at five stars? Does it change with experience, with the Elite badge, and for likely visitors? \\
+A2 & How much does a restaurant's place in the ranking depend on \emph{who} rated it (lenient or strict crowds) and \emph{where} it is (touristy areas)? \\
+A3 & Do friends who review the same place agree more than strangers who reviewed it at the same time, and does this fade with time? \\
+M1 & Using only what was known before a review was written, can we flag the reviews that will be negative (1--2\st), and how much does the reviewer's history add to the business's history? (supervised) \\
+M2 & What kinds of reviewers make up the active community, do K-means and bisecting K-means find the same profiles, and do strict reviewers form a profile? (unsupervised) \\
+S1 & How do our two heaviest Spark workloads scale, and which execution choices change their cost? (optional) \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Figure~\ref{fig:pipeline} shows how the parts connect. A1 is the base: it gives every active reviewer a measured scale, which A2 removes from restaurant scores, A3 removes from friend pairs, M1 rebuilds from past data only, and M2 uses as a clustering feature. At checkpoint~1 the instructor raised three points that shaped the final design: ratings are bounded and pile up at the top, so generosity is hard to see at good places (A1 measures it by rank, Section~\ref{sec:a1}); location can push ratings up, for example in touristy areas (A1 compares visitors with locals, A2 looks at visitor-heavy restaurants and postal areas); and businesses sharing coordinates should be checked (a flag in cleaning, Section~\ref{sec:cleaning}).
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[
+  box/.style={draw, rounded corners=2pt, align=center, font=\footnotesize, inner sep=3pt},
+  main/.style={box, fill=blue!7, minimum height=1.0cm},
+  q/.style={box, fill=orange!10, text width=3.5cm, minimum height=0.55cm},
+  arr/.style={-{Stealth[length=2mm]}, thick, draw=black!70}]
+\node[box, text width=2.8cm, minimum height=1.0cm] (raw) {Yelp Philadelphia\\4 tables, 3 tiers};
+\node[main, right=0.45cm of raw, text width=3.1cm] (clean) {Cleaning 02a--c\\checks, repairs, flags};
+\node[main, right=0.45cm of clean, text width=2.1cm] (a1) {\textbf{A1}\\reviewer scale};
+\node[q, right=0.7cm of a1, yshift=0.98cm] (a2) {\textbf{A2} restaurant rankings};
+\node[q, below=0.1cm of a2] (a3) {\textbf{A3} friends vs strangers};
+\node[q, below=0.1cm of a3] (m2) {\textbf{M2} reviewer clusters};
+\node[q, below=0.1cm of m2] (m1) {\textbf{M1} negative reviews};
+\node[box, dashed, right=0.45cm of m2, text width=2.3cm] (s1) {\textbf{S1} Spark cost of A3 join and M1 windows};
+\draw[arr] (raw) -- (clean);
+\draw[arr] (clean) -- (a1);
+\coordinate (t) at ($(a1.east)+(0.35,0)$);
+\draw[arr] (a1.east) -- (t) |- (a2.west);
+\draw[arr] (t) |- (a3.west);
+\draw[arr] (t) |- (m2.west);
+\draw[arr, dashed] (a1.south) |- node[pos=0.62, below, font=\scriptsize]{past data only} (m1.west);
+\draw[arr, dashed, draw=black!45] (a3.east) -| (s1.north);
+\draw[arr, dashed, draw=black!45] (m1.east) -| (s1.south);
+\end{tikzpicture}
+\caption{Project pipeline. Every notebook reads Parquet checkpoints written by the previous ones. The run order is 02a $\rightarrow$ 02b $\rightarrow$ 02c $\rightarrow$ A1 $\rightarrow$ A2 $\rightarrow$ A3 $\rightarrow$ M1 $\rightarrow$ M2 $\rightarrow$ S1.}
+\label{fig:pipeline}
+\end{figure}
+
+\paragraph{Rules shared by all notebooks.} We list them once here so the later sections can focus on what is specific.
+\begin{itemize}
+  \item \textbf{Rules before results.} Every threshold, grid and decision rule sits in one ``rules'' cell at the top of each notebook, together with its sensitivity value. The few checks added after seeing a result are labelled as such.
+  \item \textbf{Compare inside the same business, leave one out.} People choose where they go, so most measures compare a rating only with the \emph{other} ratings of the same business. This removes the quality and location of the place, and a rating is never part of its own reference.
+  \item \textbf{Shrink small counts.} Means over few ratings are pulled toward a neutral value, e.g.\ $\hat b = \sum d/(n+\lambda)$ with $\lambda = 5$ for reviewers, so two ratings cannot make someone ``very generous''.
+  \item \textbf{Snapshots are never features.} The 2022 snapshot columns (Yelp-wide counts, votes, fans) only describe groups.
+  \item \textbf{Effect sizes next to a chance reference.} Observations share users and businesses, so we do not report naive $p$-values. We compare effects with what chance gives (sampling noise, a placebo, simple baselines) and use bootstrap intervals.
+  \item \textbf{Checked Spark code.} Built-in functions only (no Python UDFs), filter and aggregate before joining, no self-joins on large tables, Parquet checkpoints read back after expensive steps, and an assert on the grain after every transformation. A1 and A2 were written twice, independently, and give identical numbers.
+\end{itemize}
